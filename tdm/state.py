@@ -272,10 +272,10 @@ class State:
                 cwd=str(self.repo / BINARY_DIR),
             )
             if result.returncode != 0:
-                if std_out := result.stderr.decode():
+                if result.stderr is not None and (std_out := result.stderr.decode()):
                     error(f"Failed to execute bootstrap: {std_out}.")
 
-                elif std_out := result.stdout.decode():
+                elif result.stdout is not None and (std_out := result.stdout.decode()):
                     error(f"Failed to execute bootstrap: {std_out}.")
 
                 else:
