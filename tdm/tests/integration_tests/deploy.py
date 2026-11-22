@@ -116,6 +116,20 @@ def test_bootstrap_on_deploy(tmp_home, tdm_prepped_repo, runner: CliRunner):
     assert (tmp_home / "bootstrap_ran_linux").exists()
 
 
+def test_bootstrap_failure_reported(tmp_home, tdm_prepped_repo, runner: CliRunner):
+    """Test a failing bootstrap script is reported as such, not as an internal error"""
+
+    failing_script = tdm_prepped_repo / "bin" / "mac.sh"
+    failing_script.write_text("#!/bin/bash\necho 'bootstrap went wrong' >&2\nexit 1")
+    failing_script.chmod(0o755)
+
+    result = runner.invoke(cli, ["deploy", str(tdm_prepped_repo), "--bootstrap", "-p", "mac"])
+
+    assert result.exit_code != 0, "Deploy should fail when the bootstrap script fails"
+    assert "Failed to execute bootstrap" in result.output
+    assert "NoneType" not in result.output, f"Internal error leaked into the message: {result.output}"
+
+
 def test_deploy_from_github_repo_already_exists(
     monkeypatch, additional_dotfiles: Path, tmp_home: Path, runner: CliRunner
 ) -> None:

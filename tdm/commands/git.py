@@ -15,7 +15,7 @@ from tdm.state import State
 )
 @click.argument("git_args", nargs=-1, type=click.UNPROCESSED)
 def git(git_args) -> None:
-    """Execute git commands in the current repository context"""
+    """Execute git commands in the current doployed repository."""
 
     state = State.current()
     if not state:
