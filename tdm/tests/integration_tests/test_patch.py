@@ -144,3 +144,55 @@ def test_patch_removed_files_in_repo_added_dir(home: Path, adopted_repo: Path, t
     tdm.ok("patch")
 
     assert not (home / ".config/rofi/scripts/launcher").exists(follow_symlinks=False)
+
+
+def use_profile_excluding(repo: Path, tdm: Tdm, name: str) -> None:
+    """Add a profile that excludes `name` to the config and switch to it."""
+    config = repo / "config.toml"
+    config.write_text(config.read_text() + f'\n[excluding]\nexclude = ["{name}"]\n')
+    tdm.ok("use", "excluding")
+
+
+def test_patch_does_not_collect_excluded_file(home: Path, adopted_repo: Path, tdm: Tdm):
+    """A new excluded file inside an added dir stays in home and is not copied into the repo.
+
+    Bug: patch only skips ignored files, so the excluded file could get committed and pushed.
+    """
+    use_profile_excluding(adopted_repo, tdm, "secret")
+    secret = home / ".config/nvim/secret"
+    secret.write_text("s3cret")
+    tdm.ok("patch")
+    assert not (adopted_repo / "files/.config/nvim/secret").exists()
+    assert not secret.is_symlink()
+    assert secret.read_text() == "s3cret"
+
+
+def test_patch_does_not_collect_excluded_file_in_new_dir(home: Path, adopted_repo: Path, tdm: Tdm):
+    """A new dir inside an added dir is collected without the excluded file in it.
+
+    Bug: the new dir is copied into the repo as a whole, minus ignored files only.
+    """
+    use_profile_excluding(adopted_repo, tdm, "secret")
+    new_dir = home / ".config/nvim/plugins"
+    new_dir.mkdir()
+    (new_dir / "secret").write_text("s3cret")
+    (new_dir / "init.lua").write_text("init")
+    tdm.ok("patch")
+    assert (new_dir / "init.lua").is_symlink()
+    assert not (adopted_repo / "files/.config/nvim/plugins/secret").exists()
+    assert not (new_dir / "secret").is_symlink()
+    assert (new_dir / "secret").read_text() == "s3cret"
+
+
+def test_patch_does_not_bring_back_deleted_excluded_file(home: Path, adopted_repo: Path, tdm: Tdm):
+    """An excluded file deleted from the repo stays deleted, and the copy in home is kept.
+
+    Bug: patch copies the home version back into the repo.
+    """
+    use_profile_excluding(adopted_repo, tdm, "opts.lua")
+    opts = Path(".config/nvim/lua/user/opts.lua")
+    assert not (home / opts).is_symlink()
+    (adopted_repo / "files" / opts).unlink()
+    tdm.ok("patch")
+    assert not (adopted_repo / "files" / opts).exists()
+    assert (home / opts).read_text() == "My ops"

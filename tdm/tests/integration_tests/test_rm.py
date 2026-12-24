@@ -131,3 +131,32 @@ def test_rm_keep_does_not_touch_prefix_sibling(home: Path, adopted_repo: Path, t
     assert (d / "f").is_symlink()
     tdm.ok("rm", "-k", ".config/nvim")
     assert (d / "f").is_symlink(), "nvim2/f was un-managed by `rm .config/nvim`"
+
+
+# Present in `cloned_repo` but not in the fake home, so deploying it makes no backup.
+NO_ORIGINAL = Path(".deep/nested/configs/prefs.toml")
+
+
+def test_rm_without_backup_keeps_contents(home: Path, deployed_cloned_repo: Path, tdm: Tdm):
+    """`rm` of a file that had no original leaves the repo's version in home.
+
+    Bug: the repo copy is deleted and home keeps a broken symlink, so the content is lost.
+    """
+    contents = (deployed_cloned_repo / "files" / NO_ORIGINAL).read_text()
+    tdm.ok("rm", str(NO_ORIGINAL))
+    assert not (home / NO_ORIGINAL).is_symlink()
+    assert (home / NO_ORIGINAL).read_text() == contents
+    assert not (deployed_cloned_repo / "files" / NO_ORIGINAL).exists()
+
+
+def test_rm_without_backup_uses_fork(home: Path, deployed_cloned_repo: Path, tdm: Tdm):
+    """Without a backup, `rm` of a forked file leaves the active profile's version in home."""
+    tdm.ok("use", "linux-dev")
+    tdm.ok("fork", str(NO_ORIGINAL))
+    fork = deployed_cloned_repo / "forks/linux-dev" / NO_ORIGINAL
+    fork.write_text("forked")
+    tdm.ok("rm", str(NO_ORIGINAL))
+    assert not (home / NO_ORIGINAL).is_symlink()
+    assert (home / NO_ORIGINAL).read_text() == "forked"
+    assert not fork.exists()
+    assert not (deployed_cloned_repo / "files" / NO_ORIGINAL).exists()

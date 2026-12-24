@@ -19,6 +19,7 @@ def test_init_command(cloned_repo: Path) -> None:
 
 
 def test_init_command_replace(adopted_repo: Path, home: Path, tdm: Tdm) -> None:
-    """Re-running init on an existing repo, after confirmation, recreates it without the .tdm data dir."""
+    """Re-running init on an existing repo, after confirmation, forgets the added dirs."""
+    assert (adopted_repo / ".tdm" / "added_dirs").exists()
     tdm.ok("init", "dotfiles", input="y\n")
-    assert not (home / "dotfiles" / ".tdm").exists()
+    assert not (adopted_repo / ".tdm" / "added_dirs").exists()

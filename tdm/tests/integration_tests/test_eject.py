@@ -43,3 +43,32 @@ def test_eject_repo_outside_home(home: Path, tdm: Tdm):
     tdm.ok("init", str(repo))
     tdm.ok("deploy", str(repo))
     tdm.ok("eject")
+
+
+# Present in `cloned_repo` but not in the fake home, so deploying it makes no backup.
+NO_ORIGINAL = Path(".deep/nested/configs/prefs.toml")
+
+
+def test_eject_without_backup_copies_from_repo(home: Path, deployed_cloned_repo: Path, tdm: Tdm):
+    """A file that had no original is copied out of the repo; the others get their backup.
+
+    Bug: the symlink is removed and nothing takes its place.
+    """
+    contents = (deployed_cloned_repo / "files" / NO_ORIGINAL).read_text()
+    tdm.ok("eject")
+    assert not (home / NO_ORIGINAL).is_symlink()
+    assert (home / NO_ORIGINAL).read_text() == contents
+    assert (deployed_cloned_repo / "files" / NO_ORIGINAL).read_text() == contents
+    assert (home / ".bashrc").read_text() == "echo hello from bashrc"
+
+
+def test_eject_without_backup_uses_fork(home: Path, deployed_cloned_repo: Path, tdm: Tdm):
+    """Without a backup, a forked file is copied from the active profile's fork."""
+    tdm.ok("use", "linux-dev")
+    tdm.ok("fork", str(NO_ORIGINAL))
+    fork = deployed_cloned_repo / "forks/linux-dev" / NO_ORIGINAL
+    fork.write_text("forked")
+    tdm.ok("eject")
+    assert not (home / NO_ORIGINAL).is_symlink()
+    assert (home / NO_ORIGINAL).read_text() == "forked"
+    assert fork.read_text() == "forked"
