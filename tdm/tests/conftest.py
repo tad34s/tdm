@@ -1,5 +1,9 @@
 """Shared fixtures for the integration tests.
 
+The tests only run the tdm executable and look at its exit code, output and the files
+it leaves behind, so they work for any implementation. Set TDM_BIN to the path of the
+executable to test; without it they run the Python sources in this checkout.
+
 Every test runs in a fake home (`home`). Repo fixtures differ in how the repo came to be:
 
 - cloned:  a ready-made repo whose files were written straight into it, as if
@@ -23,8 +27,10 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Fake $HOME, also the cwd, holding HOME_FILES. Nothing is managed by tdm yet."""
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setattr(Path, "home", lambda: home)
     monkeypatch.setenv("HOME", str(home))
+    # These would point tdm or git at the real user's directories despite the fake $HOME.
+    for var in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.chdir(home)
     for file in HOME_FILES:
         new_file = home / file.path

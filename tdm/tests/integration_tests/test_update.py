@@ -21,4 +21,5 @@ def test_update_reports_success(home: Path, adopted_repo: Path, tdm: Tdm, monkey
     tdm.ok("git", "push", "-u", "origin", "HEAD")
 
     result = tdm.ok("update")
-    assert "up to date" in result.output
+    # The full phrase, because git itself prints "Already up to date."
+    assert "dotfiles are up to date" in result.output

@@ -1,6 +1,6 @@
+import shutil
 from pathlib import Path
 
-from tdm.fs_utils import move
 from tdm.tests.data import HOME_FILES
 from tdm.tests.utils import Tdm, check_files, file_tree, without
 
@@ -9,7 +9,7 @@ def test_forcefully_removing_and_adding(home: Path, adopted_repo: Path, tdm: Tdm
     """Re-adding polybar after its symlink was replaced by the real dir (moved out of the repo) manages it again with unchanged contents."""
     file = adopted_repo / "files" / ".config/polybar"
     (home / ".config/polybar").unlink()
-    move(file, home / ".config/polybar")
+    shutil.move(file, home / ".config/polybar")
 
     tdm("patch")
 

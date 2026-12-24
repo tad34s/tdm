@@ -1,12 +1,7 @@
-import shutil
-import subprocess
 from pathlib import Path
-from unittest.mock import Mock
-
-from git import Repo
 
 from tdm.tests.data import HOME_FILES
-from tdm.tests.utils import Tdm, check_files, check_symlinked
+from tdm.tests.utils import Tdm, bare_clone, check_files, check_symlinked
 
 
 def test_deploy_command(deployed_cloned_repo: Path, home: Path) -> None:
@@ -117,41 +112,25 @@ def test_bootstrap_failure_reported(home, cloned_repo, tdm: Tdm):
     )
 
 
-def test_deploy_from_github_repo_already_exists(
-    monkeypatch, second_adopted_repo: Path, home: Path, tdm: Tdm
+def test_deploy_from_git_url_already_exists(
+    second_adopted_repo: Path, home: Path, tdm: Tdm, tmp_path: Path
 ) -> None:
-    """Test deployment from a GitHub repository URL"""
-
+    """Deploying a git URL fails when the directory it would be cloned into already exists."""
+    url = bare_clone(second_adopted_repo, tmp_path / "teckafiles.git")
     tdm("vacate")
 
-    # Mock Repo.clone_from to copy our test repo instead of cloning
-    def mock_clone_from(url: str, to_path: Path, depth=None):
-        shutil.copytree(second_adopted_repo, to_path)
-        return Mock(spec=Repo)
-
-    monkeypatch.setattr(Repo, "clone_from", mock_clone_from)
-
-    # Deploy using GitHub URL
-    result = tdm.fail("deploy", "https://github.com/testuser/teckafiles.git")
+    result = tdm.fail("deploy", url)
     assert "exists" in result.output
 
 
-def test_deploy_from_github_repo(
-    monkeypatch, second_adopted_repo: Path, home: Path, tdm: Tdm
+def test_deploy_from_git_url(
+    second_adopted_repo: Path, home: Path, tdm: Tdm, tmp_path: Path
 ) -> None:
-    """Test deployment from a GitHub repository URL"""
-
+    """Deploying a git URL clones the repo into the cwd and deploys the clone."""
+    url = bare_clone(second_adopted_repo, tmp_path / "teckafiles2.git")
     tdm("vacate")
 
-    # Mock Repo.clone_from to copy our test repo instead of cloning
-    def mock_clone_from(url: str, to_path: Path, depth=None):
-        shutil.copytree(second_adopted_repo, to_path)
-        return Mock(spec=Repo)
-
-    monkeypatch.setattr(Repo, "clone_from", mock_clone_from)
-
-    # Deploy using GitHub URL
-    tdm.ok("deploy", "https://github.com/testuser/teckafiles2.git")
+    tdm.ok("deploy", url)
 
     assert "teckafiles2" in (home / ".local" / "share" / "tdm" / "state").read_text()
 
@@ -220,21 +199,10 @@ def test_deploy_with_failing_bootstrap_still_records_state(home: Path, cloned_re
     tdm.ok("status")
 
 
-def test_deploy_git_url_name_with_dots(
-    home: Path, cloned_repo: Path, tdm: Tdm, tmp_path: Path, monkeypatch
-):
+def test_deploy_git_url_name_with_dots(home: Path, cloned_repo: Path, tdm: Tdm, tmp_path: Path):
     """Deploying `.../my.dots.git` should clone into a directory named `my.dots`.
 
     Bug: the name is taken as `split(".")[0]`, giving `my`.
     """
-    for var in ("GIT_AUTHOR", "GIT_COMMITTER"):
-        monkeypatch.setenv(f"{var}_NAME", "Test")
-        monkeypatch.setenv(f"{var}_EMAIL", "test@example.com")
-    subprocess.run(["git", "add", "-A"], cwd=cloned_repo, check=True, capture_output=True)
-    subprocess.run(["git", "commit", "-m", "x"], cwd=cloned_repo, check=True, capture_output=True)
-    bare = tmp_path / "my.dots.git"
-    subprocess.run(
-        ["git", "clone", "--bare", str(cloned_repo), str(bare)], check=True, capture_output=True
-    )
-    tdm.ok("deploy", str(bare))
+    tdm.ok("deploy", bare_clone(cloned_repo, tmp_path / "my.dots.git"))
     assert (home / "my.dots").exists(), f"cloned into: {[p.name for p in home.iterdir()]}"

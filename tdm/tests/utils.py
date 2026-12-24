@@ -1,11 +1,43 @@
-import traceback
+import os
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
-from types import TracebackType
 
-from click.testing import CliRunner, Result
+import pytest
 
-from tdm.cli import cli
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+# A command that waits for something the test did not provide should fail, not hang the suite.
+COMMAND_TIMEOUT_SECONDS = 30
+
+
+def tdm_bin() -> Path | None:
+    """The executable named by $TDM_BIN, or None to test the Python sources in this checkout."""
+    value = os.environ.get("TDM_BIN")
+    if not value:
+        return None
+    path = Path(value).resolve()
+    if not (path.is_file() and os.access(path, os.X_OK)):
+        raise pytest.UsageError(f"TDM_BIN is not an executable file: {path}")
+    return path
+
+
+# Resolved at import because the tests change the cwd, which would break a relative $TDM_BIN.
+TDM_BIN = tdm_bin()
+TDM_COMMAND = [sys.executable, "-m", "tdm"] if TDM_BIN is None else [str(TDM_BIN)]
+
+
+@dataclass(frozen=True)
+class Result:
+    exit_code: int
+    stdout: str
+    stderr: str
+
+    @property
+    def output(self) -> str:
+        """Stdout followed by stderr; the order in which they were interleaved is lost."""
+        return self.stdout + self.stderr
 
 
 @dataclass(frozen=True)
@@ -57,15 +89,11 @@ def file_tree(path: Path, prefix: str = "", old_indent="", indent="   ") -> str:
 
 def assert_result(result: Result, command_name: str, home: Path | None = None):
     print(f"StdOut:\n{result.stdout}")
-    # print(f"StdErr:\n{result.stderr}")
-    print(f"Exception:{result.exception}")
-    tracebakc_ig: TracebackType = result.exc_info[2]
-    print("Traceback:")
-    print(traceback.print_tb(tracebakc_ig))
+    print(f"StdErr:\n{result.stderr}")
     print("-------")
     if home:
         print(f"Tree after {command_name}: \n", file_tree(home))
-    assert result.exit_code == 0, f"{command_name} failed\n"
+    assert result.exit_code == 0, f"{command_name} failed with exit code {result.exit_code}\n"
 
 
 def check_files(files: list[File], home: Path):
@@ -86,27 +114,52 @@ def check_not_symlinked(paths: list[Path]):
 
 
 def assert_no_crash(result: Result) -> None:
-    """Fail if the command died from an unhandled exception rather than a clean exit."""
-    exc = result.exception
-    assert exc is None or isinstance(exc, SystemExit), f"unhandled {type(exc).__name__}: {exc!r}"
+    """Fail if the command crashed (Python traceback, Rust panic, signal) rather than exiting cleanly."""
+    assert result.exit_code >= 0, f"killed by signal {-result.exit_code}"
+    for marker in ("Traceback (most recent call last)", "panicked at"):
+        assert marker not in result.stderr, f"crashed:\n{result.stderr}"
+
+
+def bare_clone(repo: Path, dest: Path) -> str:
+    """Commit everything in `repo`, clone it to the bare repo `dest` and return its file:// URL."""
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
+    for cmd in (
+        ["git", "add", "-A"],
+        ["git", *identity, "commit", "-m", "x"],
+        ["git", "clone", "--bare", str(repo), str(dest)],
+    ):
+        subprocess.run(cmd, cwd=repo, check=True, capture_output=True)
+    return dest.as_uri()
 
 
 class Tdm:
-    """Runs tdm commands in-process: `tdm(...)` runs unchecked, `.ok` / `.fail` assert the exit code."""
+    """Runs tdm as a subprocess: `tdm(...)` runs unchecked, `.ok` / `.fail` assert the exit code."""
 
     def __init__(self, home: Path) -> None:
-        self.runner = CliRunner()
         self.home = home
 
-    def __call__(self, *args: str, input: str | None = None) -> Result:
-        return self.runner.invoke(cli, list(args), input=input)
+    def __call__(self, *args: str, input: str = "") -> Result:
+        env = dict(os.environ)
+        if TDM_BIN is None:
+            env["PYTHONPATH"] = str(PROJECT_ROOT)
+        process = subprocess.run(
+            [*TDM_COMMAND, *args],
+            check=False,
+            input=input,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=COMMAND_TIMEOUT_SECONDS,
+        )
+        return Result(process.returncode, process.stdout, process.stderr)
 
-    def ok(self, *args: str, input: str | None = None) -> Result:
+    def ok(self, *args: str, input: str = "") -> Result:
         result = self(*args, input=input)
         assert_result(result, " ".join(args), self.home)
         return result
 
-    def fail(self, *args: str, input: str | None = None) -> Result:
+    def fail(self, *args: str, input: str = "") -> Result:
         result = self(*args, input=input)
         print(result.output)
         assert result.exit_code != 0, f"tdm {' '.join(args)} should have failed"
