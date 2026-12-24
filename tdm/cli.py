@@ -3,6 +3,7 @@ import click
 from tdm.commands import (
     add,
     deploy,
+    eject,
     fork,
     git,
     init,
@@ -14,7 +15,6 @@ from tdm.commands import (
     tree,
     update,
     use,
-    vacate,
 )
 
 
@@ -30,7 +30,7 @@ cli.add_command(fork)
 cli.add_command(init)
 cli.add_command(rejoin)
 cli.add_command(use)
-cli.add_command(vacate)
+cli.add_command(eject)
 cli.add_command(patch)
 cli.add_command(git)
 cli.add_command(status)

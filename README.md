@@ -38,7 +38,7 @@ make build
 ## Docs
 
 tdm uses a git repository to version your dotfiles. These dotfiles are deployed across your system via symlinks.
-When deploying a symlink, tdm backs up the original version of the file. When tdm vacates, it restores these locations to their previous state.
+When deploying a symlink, tdm backs up the original version of the file. When tdm ejects, it restores these locations to their previous state.
 tdm allows for different *profiles*, these enable you to maintain different versions of your dotfiles and also to deploy them differently.
 
 ### How to get started

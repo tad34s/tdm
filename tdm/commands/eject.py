@@ -9,7 +9,7 @@ from tdm.symlink_manager import SymlinkManager
 
 @click.command()
 @click.option("--keep", "-k", is_flag=True, help="Keep files after removing symlinks")
-def vacate(keep: bool) -> None:
+def eject(keep: bool) -> None:
     """Remove deployed symlinks and restore state before tdm."""
     state = State.current()
     if not state:
@@ -22,4 +22,4 @@ def vacate(keep: bool) -> None:
         symlink_manager.desymlink(use_backup=True)
 
     state.clean_app_dir()
-    success(f"vacated the \033[3m{str(state.repo.relative_to(Path.home()))}\033[0m repo.")
+    success(f"ejected the \033[3m{str(state.repo.relative_to(Path.home()))}\033[0m repo.")

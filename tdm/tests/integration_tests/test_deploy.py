@@ -43,14 +43,14 @@ def test_deploy_command_forks(
 
     # check_symlinked(symlinked)
 
-    tdm.ok("vacate")
+    tdm.ok("eject")
 
     tdm.ok("deploy", "dotfiles")
     check_files(HOME_FILES, home)
 
     check_symlinked(symlinked)
 
-    tdm.ok("vacate")
+    tdm.ok("eject")
 
     tdm.ok("deploy", "teckafiles")
     check_files(HOME_FILES, home)
@@ -80,7 +80,7 @@ def test_command_without_deployment(home, tdm: Tdm):
         ["fork", ".bashrc"],
         ["rejoin", ".bashrc"],
         ["use", "new-profile"],
-        ["vacate"],
+        ["eject"],
     ]
 
     for cmd in commands:
@@ -117,7 +117,7 @@ def test_deploy_from_git_url_already_exists(
 ) -> None:
     """Deploying a git URL fails when the directory it would be cloned into already exists."""
     url = bare_clone(second_adopted_repo, tmp_path / "teckafiles.git")
-    tdm("vacate")
+    tdm("eject")
 
     result = tdm.fail("deploy", url)
     assert "exists" in result.output
@@ -128,7 +128,7 @@ def test_deploy_from_git_url(
 ) -> None:
     """Deploying a git URL clones the repo into the cwd and deploys the clone."""
     url = bare_clone(second_adopted_repo, tmp_path / "teckafiles2.git")
-    tdm("vacate")
+    tdm("eject")
 
     tdm.ok("deploy", url)
 
@@ -188,7 +188,7 @@ def test_deploy_with_failing_bootstrap_still_records_state(home: Path, cloned_re
     """If `deploy -b` links the files and then bootstrap fails, the deployment must be recorded.
 
     Bug: `state.save()` runs after `run_bootstrap()`, which exits on failure, so the links
-    exist but `status`/`vacate` report that nothing is deployed.
+    exist but `status`/`eject` report that nothing is deployed.
     """
     (cloned_repo / "config.toml").write_text('bootstrap = "fail.sh"\n')
     script = cloned_repo / "bin/fail.sh"

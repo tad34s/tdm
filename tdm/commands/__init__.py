@@ -1,5 +1,6 @@
 from tdm.commands.add import add
 from tdm.commands.deploy import deploy
+from tdm.commands.eject import eject
 from tdm.commands.fork import fork
 from tdm.commands.git import git
 from tdm.commands.init import init
@@ -11,4 +12,3 @@ from tdm.commands.status import status
 from tdm.commands.tree import tree
 from tdm.commands.update import update
 from tdm.commands.use import use
-from tdm.commands.vacate import vacate

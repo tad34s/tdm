@@ -5,7 +5,7 @@ from tdm.tests.utils import Tdm
 
 def test_git_without_deployment(tdm: Tdm, home: Path):
     """Test git command without deployed TDM repo"""
-    tdm("vacate")
+    tdm("eject")
     result = tdm.fail("git", "status")
     assert "No tdm repo deployed" in result.output
 
