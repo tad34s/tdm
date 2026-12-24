@@ -3,13 +3,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
 
-from click.testing import Result
+from click.testing import CliRunner, Result
+
+from tdm.cli import cli
 
 
-@dataclass
+@dataclass(frozen=True)
 class File:
     path: Path
     contents: str
+
+
+def without(files: list[File], *paths: str) -> list[File]:
+    """Return `files` minus the entries at `paths`; every path must be present."""
+    drop = {Path(p) for p in paths}
+    missing = drop - {file.path for file in files}
+    assert not missing, f"Not in the file list: {missing}"
+    return [file for file in files if file.path not in drop]
 
 
 def file_tree(path: Path, prefix: str = "", old_indent="", indent="   ") -> str:
@@ -73,3 +83,31 @@ def check_symlinked(paths: list[Path]):
 def check_not_symlinked(paths: list[Path]):
     for file in paths:
         assert not file.is_symlink(), f"{str(file)} is a symlink"
+
+
+def assert_no_crash(result: Result) -> None:
+    """Fail if the command died from an unhandled exception rather than a clean exit."""
+    exc = result.exception
+    assert exc is None or isinstance(exc, SystemExit), f"unhandled {type(exc).__name__}: {exc!r}"
+
+
+class Tdm:
+    """Runs tdm commands in-process: `tdm(...)` runs unchecked, `.ok` / `.fail` assert the exit code."""
+
+    def __init__(self, home: Path) -> None:
+        self.runner = CliRunner()
+        self.home = home
+
+    def __call__(self, *args: str, input: str | None = None) -> Result:
+        return self.runner.invoke(cli, list(args), input=input)
+
+    def ok(self, *args: str, input: str | None = None) -> Result:
+        result = self(*args, input=input)
+        assert_result(result, " ".join(args), self.home)
+        return result
+
+    def fail(self, *args: str, input: str | None = None) -> Result:
+        result = self(*args, input=input)
+        print(result.output)
+        assert result.exit_code != 0, f"tdm {' '.join(args)} should have failed"
+        return result

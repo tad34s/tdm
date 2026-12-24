@@ -3,6 +3,7 @@ from pathlib import Path
 
 import click
 
+import tdm.names
 from tdm.print_to_user import error
 from tdm.state import State
 
@@ -24,7 +25,7 @@ def merge(path: str, profile: str | None):
         return
 
     if profile is None:
-        profile = state.BASE_PROFILE
+        profile = tdm.names.BASE_PROFILE
 
     if profile == state.profile:
         error("The profile specified is the current active profile.")
